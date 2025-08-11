@@ -1,0 +1,322 @@
+name: 🔒 Security Monitoring
+
+on:
+  schedule:
+    - cron: '0 6 * * *'  # Daily at 6 AM UTC
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # 🛡️ Dependency Security Scan
+  dependency-scan:
+    name: 🛡️ Dependency Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout Code
+      uses: actions/checkout@v4
+
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+
+    - name: 📦 Install Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install safety pip-audit
+
+    - name: 🔍 Safety Check
+      run: |
+        safety check --json --output safety-report.json
+        safety check --short-report
+
+    - name: 🔍 Pip Audit Check
+      run: |
+        pip-audit --format=json --output=pip-audit-report.json
+        pip-audit
+
+    - name: 📤 Upload Security Reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: security-reports
+        path: |
+          safety-report.json
+          pip-audit-report.json
+
+  # 🔐 Secret Scanning
+  secret-scan:
+    name: 🔐 Secret Scanning
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout Code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: 🔍 Run GitGuardian Secret Scanner
+      uses: GitGuardian/ggshield-action@v1
+      env:
+        GITHUB_PUSH_BEFORE_SHA: ${{ github.event.before }}
+        GITHUB_PUSH_BASE_SHA: ${{ github.event.base }}
+        GITHUB_PULL_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        GITHUB_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
+
+  # 🐳 Container Security Scan
+  container-scan:
+    name: 🐳 Container Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout Code
+      uses: actions/checkout@v4
+
+    - name: 🏗️ Build Docker Image for Scanning
+      run: |
+        docker build -t rw-bot:scan .
+
+    - name: 🔍 Run Trivy Container Scan
+      uses: aquasecurity/trivy-action@master
+      with:
+        image-ref: 'rw-bot:scan'
+        format: 'sarif'
+        output: 'trivy-container-results.sarif'
+
+    - name: 📤 Upload Trivy Results to GitHub Security
+      uses: github/codeql-action/upload-sarif@v2
+      if: always()
+      with:
+        sarif_file: 'trivy-container-results.sarif'
+
+    - name: 🔍 Run Hadolint Dockerfile Scan
+      uses: hadolint/hadolint-action@v3.1.0
+      with:
+        dockerfile: Dockerfile
+        format: sarif
+        output-file: hadolint-results.sarif
+        no-fail: true
+
+    - name: 📤 Upload Hadolint Results
+      uses: github/codeql-action/upload-sarif@v2
+      if: always()
+      with:
+        sarif_file: hadolint-results.sarif
+
+  # 🔒 SAST (Static Application Security Testing)
+  sast:
+    name: 🔒 Static Security Analysis
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout Code
+      uses: actions/checkout@v4
+
+    - name: 🔍 Initialize CodeQL
+      uses: github/codeql-action/init@v2
+      with:
+        languages: python
+
+    - name: 🏗️ Autobuild
+      uses: github/codeql-action/autobuild@v2
+
+    - name: 🔍 Perform CodeQL Analysis
+      uses: github/codeql-action/analyze@v2
+
+    - name: 🐍 Set up Python for Bandit
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+
+    - name: 📦 Install Bandit
+      run: |
+        pip install bandit[toml]
+
+    - name: 🔒 Run Bandit Security Scan
+      run: |
+        bandit -r . -f sarif -o bandit-results.sarif --skip B101
+
+    - name: 📤 Upload Bandit Results
+      uses: github/codeql-action/upload-sarif@v2
+      if: always()
+      with:
+        sarif_file: bandit-results.sarif
+
+  # 🌐 License Compliance
+  license-scan:
+    name: 🌐 License Compliance
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout Code
+      uses: actions/checkout@v4
+
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+
+    - name: 📦 Install Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pip-licenses
+
+    - name: 📋 Check Licenses
+      run: |
+        pip-licenses --format=json --output-file=licenses.json
+        pip-licenses --format=table
+
+    - name: 📤 Upload License Report
+      uses: actions/upload-artifact@v3
+      with:
+        name: license-report
+        path: licenses.json
+
+  # 🚨 Security Policy Enforcement
+  policy-enforcement:
+    name: 🚨 Security Policy Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout Code
+      uses: actions/checkout@v4
+
+    - name: 🔍 Check for Security Policy
+      run: |
+        if [ ! -f SECURITY.md ]; then
+          echo "❌ SECURITY.md file is missing"
+          exit 1
+        fi
+        echo "✅ SECURITY.md file exists"
+
+    - name: 🔍 Check for Required Files
+      run: |
+        required_files=("env.example" ".gitignore" "requirements.txt" "Dockerfile")
+        for file in "${required_files[@]}"; do
+          if [ ! -f "$file" ]; then
+            echo "❌ Required file $file is missing"
+            exit 1
+          fi
+          echo "✅ $file exists"
+        done
+
+    - name: 🔍 Check Environment Variables Security
+      run: |
+        # Check that sensitive env vars are not hardcoded
+        if grep -r "TELEGRAM_BOT_TOKEN=.*[0-9]" . --exclude-dir=.git --exclude="*.md" --exclude="*.yml" --exclude="*.yaml"; then
+          echo "❌ Found hardcoded bot tokens"
+          exit 1
+        fi
+        
+        if grep -r "DATABASE_URL=.*password" . --exclude-dir=.git --exclude="*.md" --exclude="*.yml" --exclude="*.yaml"; then
+          echo "❌ Found hardcoded database credentials"
+          exit 1
+        fi
+        
+        echo "✅ No hardcoded secrets found"
+
+  # 📊 Security Dashboard Update
+  security-dashboard:
+    name: 📊 Update Security Dashboard
+    runs-on: ubuntu-latest
+    needs: [dependency-scan, secret-scan, container-scan, sast, license-scan, policy-enforcement]
+    if: always()
+    
+    steps:
+    - name: 📥 Checkout Code
+      uses: actions/checkout@v4
+
+    - name: 📊 Generate Security Report
+      run: |
+        cat > security-report.md << 'EOF'
+        # 🔒 Security Scan Report
+        
+        **Scan Date:** $(date)
+        **Repository:** ${{ github.repository }}
+        **Branch:** ${{ github.ref_name }}
+        **Commit:** ${{ github.sha }}
+        
+        ## 📋 Scan Results
+        
+        | Check | Status |
+        |-------|--------|
+        | Dependency Scan | ${{ needs.dependency-scan.result == 'success' && '✅ Passed' || '❌ Failed' }} |
+        | Secret Scan | ${{ needs.secret-scan.result == 'success' && '✅ Passed' || '❌ Failed' }} |
+        | Container Scan | ${{ needs.container-scan.result == 'success' && '✅ Passed' || '❌ Failed' }} |
+        | SAST | ${{ needs.sast.result == 'success' && '✅ Passed' || '❌ Failed' }} |
+        | License Scan | ${{ needs.license-scan.result == 'success' && '✅ Passed' || '❌ Failed' }} |
+        | Policy Check | ${{ needs.policy-enforcement.result == 'success' && '✅ Passed' || '❌ Failed' }} |
+        
+        ## 🔗 Links
+        - [Security Advisory](https://github.com/${{ github.repository }}/security/advisories)
+        - [Dependabot](https://github.com/${{ github.repository }}/security/dependabot)
+        - [Code Scanning](https://github.com/${{ github.repository }}/security/code-scanning)
+        EOF
+
+    - name: 📤 Upload Security Report
+      uses: actions/upload-artifact@v3
+      with:
+        name: security-dashboard
+        path: security-report.md
+
+    - name: 💬 Comment Security Report (PR)
+      if: github.event_name == 'pull_request'
+      uses: actions/github-script@v6
+      with:
+        script: |
+          const fs = require('fs');
+          const report = fs.readFileSync('security-report.md', 'utf8');
+          
+          github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body: report
+          });
+
+  # 🚨 Security Notifications
+  security-notifications:
+    name: 🚨 Security Notifications
+    runs-on: ubuntu-latest
+    needs: [dependency-scan, secret-scan, container-scan, sast]
+    if: failure()
+    
+    steps:
+    - name: 📢 Send Security Alert to Slack
+      uses: 8398a7/action-slack@v3
+      with:
+        status: failure
+        title: "🚨 Security Scan Failed"
+        text: |
+          Security scan failed for repository ${{ github.repository }}
+          Branch: ${{ github.ref_name }}
+          Commit: ${{ github.sha }}
+          
+          Please check the security tab and fix any issues.
+        webhook_url: ${{ secrets.SECURITY_SLACK_WEBHOOK_URL }}
+
+    - name: 📧 Send Email Alert
+      uses: dawidd6/action-send-mail@v3
+      with:
+        server_address: smtp.gmail.com
+        server_port: 587
+        username: ${{ secrets.EMAIL_USERNAME }}
+        password: ${{ secrets.EMAIL_PASSWORD }}
+        subject: "🚨 Security Alert: ${{ github.repository }}"
+        body: |
+          Security scan failed for repository ${{ github.repository }}
+          
+          Branch: ${{ github.ref_name }}
+          Commit: ${{ github.sha }}
+          Workflow: ${{ github.workflow }}
+          
+          Please check the GitHub Security tab and address any issues immediately.
+          
+          View Details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        to: ${{ secrets.SECURITY_EMAIL }}
+        from: noreply@rwbot.security

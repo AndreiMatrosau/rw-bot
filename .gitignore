@@ -1,0 +1,153 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+.env/
+
+# Environment variables
+.env
+.env.local
+.env.production
+.env.staging
+.env.development
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
+rw_by_bot.log
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Chrome/Selenium
+chromedriver
+geckodriver
+*.tmp
+
+# Docker
+.dockerignore
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+.pytest_cache/
+
+# Coverage
+.coverage
+htmlcov/
+.tox/
+.coverage.*
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pyenv
+.python-version
+
+# pipenv
+Pipfile.lock
+
+# Poetry
+poetry.lock
+
+# Scraped data
+scraped_data/
+ticket_data/
+
+# SSL certificates
+ssl/
+*.pem
+*.key
+*.crt
+
+# Backup files
+*.bak
+*.backup
+
+# Test files
+test_data/
+test_outputs/
+
+# Documentation build
+docs/_build/
+
+# Application specific
+monitoring_cache/
+proxy_list.txt
+user_agents.txt
+
+# Dependencies
+node_modules/
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Secrets and API keys
+secrets.yml
+credentials.json
+service-account.json
+
+# Security sensitive files
+config/secrets.yml
+config/production.yml
+.secrets
+docker-secrets/
+.docker-secrets
+*.cert
+*.pfx
+
+# GitHub security
+.github/secrets/
